@@ -1,65 +1,146 @@
-import Image from "next/image";
+"use client";
+
+import React, { useState } from "react";
+import { AlertCircle } from "lucide-react";
+import { useWeather } from "@/hooks/useWeather";
+import { useRecentSearches } from "@/hooks/useRecentSearches";
+import { useGeolocation } from "@/hooks/useGeolocation";
+import Header from "@/components/Organisms/Header";
+import SearchBar from "@/components/Molecules/SearchBar";
+import RecentSearches from "@/components/Molecules/RecentSearches";
+import WeatherCard from "@/components/Organisms/WeatherCard";
+import ForecastCard from "@/components/Organisms/ForecastCard";
+import Spinner from "@/components/Atoms/Spinner";
+import Button from "@/components/Atoms/Button";
 
 export default function Home() {
+  const [city, setCity] = useState("London");
+  const [lat, setLat] = useState<number | null>(null);
+  const [lon, setLon] = useState<number | null>(null);
+  const [unit, setUnit] = useState<"metric" | "imperial">("metric");
+
+  // Hooks
+  const {
+    recentSearches,
+    addRecentSearch,
+    removeRecentSearch,
+    clearAllRecent,
+  } = useRecentSearches();
+
+  const { geolocating, geoError, setGeoError, handleGeolocation } =
+    useGeolocation({
+      onSuccess: (latitude, longitude) => {
+        setCity(""); // clear city name so lat/lon takes precedence
+        setLat(latitude);
+        setLon(longitude);
+      },
+    });
+
+  const { data, isLoading, error, refetch, isFetching } = useWeather({
+    city,
+    lat,
+    lon,
+    unit,
+  });
+
+  // Handle Search Submission
+  const handleSearch = (searchCity: string) => {
+    setLat(null);
+    setLon(null);
+    setCity(searchCity);
+    addRecentSearch(searchCity);
+    setGeoError(null);
+  };
+
+  // Handle Recent Search Click
+  const handleSelectRecent = (searchCity: string) => {
+    setLat(null);
+    setLon(null);
+    setCity(searchCity);
+    setGeoError(null);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="flex-1 w-full bg-[#eef2f6] min-h-screen py-12 px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-start">
+      <div className="w-full max-w-4xl flex flex-col gap-8">
+        {/* Header Section */}
+        <Header
+          unit={unit}
+          setUnit={setUnit}
+          onRefresh={refetch}
+          isRefreshing={isFetching || isLoading}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        {/* Search & Actions Bar */}
+        <section className="flex flex-col gap-3">
+          <SearchBar
+            onSearch={handleSearch}
+            onGeolocation={handleGeolocation}
+            geolocating={geolocating}
+          />
+
+          {/* Error Message from Geolocation or Api */}
+          {geoError && (
+            <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-2xl p-4 text-rose-600 text-xs font-semibold animate-pulse">
+              <AlertCircle size={16} />
+              <span>{geoError}</span>
+            </div>
+          )}
+
+          {/* Recent Searches Tags */}
+          <RecentSearches
+            searches={recentSearches}
+            onSelect={handleSelectRecent}
+            onRemove={removeRecentSearch}
+            onClear={clearAllRecent}
+          />
+        </section>
+
+        {/* Dashboard Main Content */}
+        <section className="flex-1 min-h-[400px] flex flex-col justify-start">
+          {isLoading ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-20 text-slate-500 gap-3">
+              <Spinner className="w-12 h-12 text-blue-500" size={48} />
+              <p className="font-semibold text-sm animate-pulse">
+                Fetching sky telemetry...
+              </p>
+            </div>
+          ) : error ? (
+            <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center flex flex-col items-center justify-center gap-4 card-shadow">
+              <div className="p-4 bg-rose-50 rounded-2xl text-rose-500 border border-rose-100">
+                <AlertCircle size={40} />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-800">
+                  Weather Report Failed
+                </h3>
+                <p className="text-slate-500 text-sm mt-1">{error.message}</p>
+              </div>
+              <Button
+                variant="primary"
+                onClick={() => refetch()}
+                className="mt-2 px-5 py-2.5 text-xs font-bold"
+              >
+                Try Again
+              </Button>
+            </div>
+          ) : data ? (
+            <div className="flex flex-col gap-8 animate-fade-in">
+              <WeatherCard data={data.current} unit={unit} />
+              <ForecastCard data={data.forecast} unit={unit} />
+            </div>
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-slate-500 py-20 font-medium">
+              <p>Type in a city or request local location access to begin.</p>
+            </div>
+          )}
+        </section>
+
+        {/* Footer */}
+        <footer className="text-center text-xs text-slate-400 border-t border-slate-200/80 pt-6 mt-8 font-medium">
+          Powered by Next.js, Tailwind CSS v4, and OpenWeatherMap. Made with ❤️
+        </footer>
+      </div>
+    </main>
   );
 }
